@@ -1,2 +1,75 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+from flask import Flask, render_template, request, send_file
+from fpdf import FPDF
+import os
+import datetime
+
+app = Flask(__name__)
+
+price_list = {
+    "shirt": 30,
+    "pant": 30,
+    "tshirt": 30,
+    "lower": 30,
+    "banian": 10,
+    "vesti": 30
+}
+
+@app.route('/')
+def home():
+    return render_template('form.html', price_list=price_list)
+
+@app.route('/generate_invoice', methods=['POST'])
+def generate_invoice():
+    products = request.form.getlist('product[]')
+    quantities = request.form.getlist('quantity[]')
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Arial", size=12)
+
+    # Add shop logo
+    logo_path = os.path.join('static', 'logo.png')
+    if os.path.exists(logo_path):
+        pdf.image(logo_path, x=10, y=8, w=25)
+
+    # Shop details
+    pdf.cell(200, 10, txt="Dileep Traders", ln=True, align='C')
+    pdf.cell(200, 10, txt="123 Main Street, Tamil Nadu", ln=True, align='C')
+    pdf.cell(200, 10, txt="Phone: +91-9876543210 | GSTIN: 33ABCDE1234F1Z5", ln=True, align='C')
+    pdf.ln(10)
+
+    pdf.cell(200, 10, txt=f"Invoice Date: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", ln=True)
+    pdf.ln(5)
+
+    pdf.set_font("Arial", 'B', 12)
+    pdf.cell(60, 10, "Product", border=1)
+    pdf.cell(30, 10, "Qty", border=1)
+    pdf.cell(30, 10, "Rate", border=1)
+    pdf.cell(40, 10, "Total", border=1)
+    pdf.ln()
+
+    total = 0
+    pdf.set_font("Arial", size=12)
+    for product, qty in zip(products, quantities):
+        product = product.strip().lower()
+        qty = int(qty)
+        rate = price_list.get(product, 0)
+        item_total = rate * qty
+        total += item_total
+
+        pdf.cell(60, 10, product.title(), border=1)
+        pdf.cell(30, 10, str(qty), border=1)
+        pdf.cell(30, 10, f"₹{rate}", border=1)
+        pdf.cell(40, 10, f"₹{item_total}", border=1)
+        pdf.ln()
+
+    pdf.ln(5)
+    pdf.set_font("Arial", 'B', 12)
+    pdf.cell(200, 10, f"Grand Total: ₹{total}", ln=True)
+
+    output_file = "invoice.pdf"
+    pdf.output(output_file)
+    return send_file(output_file, as_attachment=True)
+
+if __name__ == '__main__':
+    app.run(debug=True)
